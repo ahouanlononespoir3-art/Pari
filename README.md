@@ -13,17 +13,19 @@ Site web de prédiction football **multi-marchés** (pas seulement 1X2) : agrèg
 - **Sources** : interface commune `SourceAdapter` dans `src/lib/sources/`. Un fichier par source. Échec d'une source = log + le pipeline continue.
 - **Moteur** : `src/lib/engine/` (Poisson/Dixon-Coles, déviguée proportionnelle, consensus pondéré, value bets).
 
-### Crons (`vercel.json`)
+### Crons (`vercel.json`, exécution quotidienne compatible avec le forfait Hobby)
 
 | Route | Cadence (UTC) | Rôle |
 |---|---|---|
-| `/api/cron/refresh` | `*/20 * * * *` (20 min) | live : 1xBet (fixtures + cotes) + sources secondaires → DB + prédictions |
-| `/api/cron/results` | `0 * * * *` (horaire) | résultats réels (flux 1xBet) des matchs terminés |
-| `/api/cron/predict` | `*/30 * * * *` (30 min) | recalcul des prédictions depuis les cotes en DB (0 appel réseau) |
+| `/api/cron/refresh` | `0 0 * * *` (00:00) | live : 1xBet (fixtures + cotes) + sources secondaires → DB + prédictions |
+| `/api/cron/results` | `0 1 * * *` (01:00) | résultats réels (flux 1xBet) des matchs terminés |
+| `/api/cron/predict` | `0 2 * * *` (02:00) | recalcul des prédictions depuis les cotes en DB (0 appel réseau) |
 | `/api/cron/backtest` | `0 4 * * *` (04:00 UTC) | backtest modèle sur l'historique API-Football (log-loss, Brier, accuracy) |
 | `/api/cron/recalibrate` | `0 3 * * *` (03:00 UTC) | log-loss / Brier par source → poids `source_weights` |
 
 Toutes les routes cron vérifient `Authorization: Bearer <CRON_SECRET>`.
+
+Sur le forfait Hobby, ces tâches s'exécutent une fois par jour ; les données et prédictions peuvent donc dater de plusieurs heures.
 
 ### Sources
 
@@ -83,7 +85,7 @@ npx vercel --prod
 
 1. Créer une base Postgres (Neon ou Vercel Postgres) et récupérer l'URL de connexion (`?sslmode=require`).
 2. Appliquer le schéma une fois en local sur cette base : `npm run db:migrate` (ou via `psql "$DATABASE_URL" -f db/schema.sql`).
-3. Les crons de `vercel.json` sont créés automatiquement au déploiement (plan Hobby : crons limités, adapter les cadences si nécessaire).
+3. Les crons quotidiens de `vercel.json` sont créés automatiquement au déploiement.
 4. Vérifier : `GET https://<domaine>/api/cron/refresh` avec le header `Authorization: Bearer <CRON_SECRET>`.
 
 ## Ajouter une source en moins de 10 min
